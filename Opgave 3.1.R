@@ -2,55 +2,7 @@
 # Opgave 3.1 - Visualiser svar
 # ===========================
 
-regnskaber <- read.csv2(
-  "https://raw.githubusercontent.com/majakobsen/OLA5GRP4/main/regnskaber_industri_transport_byg_5_25000_ansatte_anonym.csv",
-  fileEncoding = "Windows-1252"
-)
-
-# Find de relevante kolonner
-branche_kol <- regnskaber |>
-  select(matches("^Branchebetegnelse")) |>
-  names() |>
-  first()
-
-afkast_kol <- regnskaber |>
-  select(matches("^Afkastningsgrad.*2020")) |>
-  names() |>
-  first()
-
-soliditet_kol <- regnskaber |>
-  select(matches("^Soliditetsgrad.*2020")) |>
-  names() |>
-  first()
-
-# Første kolonne indeholder svarene
-svar_kol <- names(regnskaber)[1]
-
-svarniveauer <- c(
-  "Meget dårlige",
-  "Dårlige",
-  "Neutrale",
-  "Gode",
-  "Meget gode",
-  "Ved ikke"
-)
-
-df <- regnskaber |>
-  mutate(
-    svar = .data[[svar_kol]],
-    svar = if_else(svar == "Dårlig", "Dårlige", svar),
-    svar = factor(svar, levels = svarniveauer),
-    branche = .data[[branche_kol]],
-    afkast = .data[[afkast_kol]],
-    soliditet = .data[[soliditet_kol]]
-  )
-
-kilde <- paste(
-  "Kilde: Spørgeskema om virksomheders lånemuligheder",
-  "| Egne beregninger"
-)
-
-# Samlet fordeling af svar
+# Samlet fordeling af svar. Ved ikke indgår.
 fordeling <- df |>
   count(svar, .drop = FALSE) |>
   mutate(procent = n / sum(n) * 100)
@@ -69,28 +21,28 @@ ggplot(fordeling, aes(x = svar, y = procent)) +
   ) +
   theme_minimal()
 
-
-# Find de fire største brancher
-top4 <- df |>
-  filter(!is.na(branche)) |>
-  count(branche, sort = TRUE) |>
+# Find de fire største overgrupper i 10-grupperingen
+top4_overgrupper <- df |>
+  filter(!is.na(overgruppe_10)) |>
+  count(overgruppe_10, sort = TRUE) |>
   slice_head(n = 4) |>
-  pull(branche)
+  pull(overgruppe_10)
 
-# Beregn svarfordelingen inden for hver branche
-branche_svar <- df |>
-  filter(branche %in% top4) |>
-  group_by(branche) |>
+# Beregn svarfordelingen inden for hver overgruppe.
+# Ved ikke indgår i disse beskrivende fordelinger.
+overgruppe_svar <- df |>
+  filter(overgruppe_10 %in% top4_overgrupper) |>
+  group_by(overgruppe_10) |>
   count(svar, .drop = FALSE) |>
   mutate(procent = n / sum(n) * 100) |>
   ungroup()
 
-# Funktion til et plot for én branche
-lav_brancheplot <- function(branchenavn) {
-  branche_svar |>
-    filter(branche == branchenavn) |>
+# Funktion til et plot for én overgruppe
+lav_overgruppeplot <- function(overgruppenavn) {
+  overgruppe_svar |>
+    filter(overgruppe_10 == overgruppenavn) |>
     ggplot(aes(x = svar, y = procent)) +
-    geom_col(fill = "steelblue") +
+    geom_col(fill = "black") +
     geom_text(
       aes(label = paste0(round(procent, 1), "%")),
       vjust = -0.5
@@ -99,7 +51,7 @@ lav_brancheplot <- function(branchenavn) {
       expand = expansion(mult = c(0, 0.15))
     ) +
     labs(
-      title = branchenavn,
+      title = overgruppenavn,
       x = NULL,
       y = "Procent af svar",
       caption = kilde
@@ -113,11 +65,11 @@ lav_brancheplot <- function(branchenavn) {
     )
 }
 
-# Lav et plot for hver af de fire største brancher
-plot1 <- lav_brancheplot(top4[1])
-plot2 <- lav_brancheplot(top4[2])
-plot3 <- lav_brancheplot(top4[3])
-plot4 <- lav_brancheplot(top4[4])
+# Lav et plot for hver af de fire største overgrupper
+plot1 <- lav_overgruppeplot(top4_overgrupper[1])
+plot2 <- lav_overgruppeplot(top4_overgrupper[2])
+plot3 <- lav_overgruppeplot(top4_overgrupper[3])
+plot4 <- lav_overgruppeplot(top4_overgrupper[4])
 
 # Vis de fire plots samlet
 ggarrange(
@@ -126,11 +78,10 @@ ggarrange(
   nrow = 2
 )
 
-
-# Samlet søjlediagram for de fire største brancher
+# Samlet søjlediagram for de fire største overgrupper
 ggplot(
-  branche_svar,
-  aes(x = svar, y = procent, fill = branche)
+  overgruppe_svar,
+  aes(x = svar, y = procent, fill = overgruppe_10)
 ) +
   geom_vline(
     xintercept = seq_len(length(svarniveauer) - 1) + 0.5,
@@ -152,10 +103,10 @@ ggplot(
     expand = expansion(mult = c(0, 0.25))
   ) +
   labs(
-    title = "Svarfordeling i de fire største brancher",
+    title = "Svarfordeling i de fire største overgrupper",
     x = "Svar",
     y = "Procent af svar",
-    fill = "Branche",
+    fill = "Overgruppe",
     caption = kilde
   ) +
   theme_minimal() +
@@ -164,12 +115,11 @@ ggplot(
     legend.position = "top"
   )
 
-
 # ===========================
 # Økonomi fordelt på svar
 # ===========================
 
-# Median afkastningsgrad i 2020
+# Median afkastningsgrad i 2020. Ved ikke indgår som svargruppe.
 afkastningsgrad <- df |>
   group_by(svar) |>
   summarise(
@@ -201,8 +151,7 @@ ggplot(
   ) +
   theme_minimal(base_size = 14)
 
-
-# Median soliditetsgrad i 2020
+# Median soliditetsgrad i 2020. Ved ikke indgår som svargruppe.
 soliditetsgrad <- df |>
   group_by(svar) |>
   summarise(
@@ -233,5 +182,3 @@ ggplot(
     expand = expansion(mult = c(0.1, 0.15))
   ) +
   theme_minimal(base_size = 14)
-
-
