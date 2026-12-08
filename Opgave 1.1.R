@@ -3,7 +3,7 @@
 # ===========================
 
 afstand <- read.csv(
-  "https://raw.githubusercontent.com/majakobsen/OLA5GRP4/refs/heads/main/distance%20(8).csv"
+  "https://raw.githubusercontent.com/majakobsen/OLA5GRP4/refs/heads/main/DistanceFil1.1"
 )
 
 afstand <- afstand |>
